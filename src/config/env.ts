@@ -19,6 +19,17 @@ const envSchema = z.object({
 
   OPENAI_API_KEY: z.string().min(1),
   EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
+  CHAT_MODEL: z.string().default('gpt-4.1-mini'),
+  // USD per 1M tokens for CHAT_MODEL, used for cost tracking. Defaults are gpt-4.1-mini's prices.
+  CHAT_PRICE_INPUT_PER_1M: z.coerce.number().nonnegative().default(0.4),
+  CHAT_PRICE_OUTPUT_PER_1M: z.coerce.number().nonnegative().default(1.6),
+
+  // Chunks whose vector similarity is below this are treated as "not relevant" (0..1).
+  RAG_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.3),
+
+  // Requests per minute per organization.
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
+  CHAT_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(30),
 
   MAX_UPLOAD_MB: z.coerce.number().positive().default(20),
   WORKER_CONCURRENCY: z.coerce.number().int().positive().default(2),
