@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+uploads/
+*.log
+.DS_Store
+
+# Personal handoff notes, not part of the submission
+PROJECT_CONTEXT.md
