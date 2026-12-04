@@ -2,6 +2,11 @@ import pg from 'pg';
 import { env } from '../config/env.js';
 import { logger } from '../lib/logger.js';
 
+// pg returns bigint and numeric columns as strings (they can exceed JavaScript's number range).
+// Our values (message sequence numbers, counts, costs) are far below that, so parse them as numbers.
+pg.types.setTypeParser(pg.types.builtins.INT8, Number);
+pg.types.setTypeParser(pg.types.builtins.NUMERIC, Number);
+
 // One shared pool of database connections, reused by every query in the app.
 export const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 10 });
 
