@@ -10,6 +10,7 @@ const searchBody = z.object({
   query: z.string().trim().min(2).max(500),
   knowledgeBaseId: z.uuid().optional(),
   limit: z.number().int().min(1).max(20).default(5),
+  rerank: z.boolean().default(false), // also run the relevance check (adds a "relevance" field)
 });
 
 // Direct access to retrieval (same search the agent's tool uses). Useful to inspect what the
@@ -27,7 +28,7 @@ export function createSearchRouter(deps: AppDeps) {
       knowledgeBaseId: body.knowledgeBaseId,
       limit: body.limit,
     });
-    res.json({ data: results });
+    res.json({ data: body.rerank ? (await deps.rerank(body.query, results)).results : results });
   });
 
   return router;

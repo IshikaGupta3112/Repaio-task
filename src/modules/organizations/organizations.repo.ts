@@ -57,9 +57,30 @@ export async function createApiKey(orgId: string, name: string, db: Queryable = 
   return { ...rows[0]!, key };
 }
 
-export async function listOrganizations(): Promise<Organization[]> {
-  const { rows } = await pool.query<Organization>(
-    `SELECT ${ORG_COLUMNS} FROM organizations ORDER BY created_at`,
+// Key rotation: switches off every active key of the organization and issues one new key, in one
+// transaction (so the org is never left with zero working keys if something fails halfway).
+export async function rotateApiKeys(orgId: string): Promise<{ apiKey: NewApiKey; revokedKeys: number }> {
+  return withTransaction(async (client) => {
+    // Revoke = set revoked_at; the auth lookup ignores revoked keys. Rows are kept for history.
+    const { rowCount } = await client.query(
+      `UPDATE api_keys SET revoked_at = now() WHERE org_id = $1 AND revoked_at IS NULL`,
+      [orgId],
+    );
+    const apiKey = await createApiKey(orgId, `rotated ${new Date().toISOString().slice(0, 10)}`, client);
+    return { apiKey, revokedKeys: rowCount ?? 0 };
+  });
+}
+
+// For the admin list: each organization plus the visible start of its newest active key
+// (the full key can't be shown: only its hash is stored).
+export async function listOrganizations(): Promise<(Organization & { keyPrefix: string | null })[]> {
+  const { rows } = await pool.query<Organization & { keyPrefix: string | null }>(
+    `SELECT o.id, o.name, o.slug, o.created_at AS "createdAt",
+            (SELECT k.key_prefix FROM api_keys k
+             WHERE k.org_id = o.id AND k.revoked_at IS NULL
+             ORDER BY k.created_at DESC LIMIT 1) AS "keyPrefix"
+     FROM organizations o
+     ORDER BY o.created_at`,
   );
   return rows;
 }

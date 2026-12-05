@@ -8,6 +8,7 @@ export interface SupportTicket {
   id: string;
   conversationId: string;
   customerId: string | null;
+  contactEmail: string | null;
   ticketNumber: string;
   subject: string;
   description: string;
@@ -27,7 +28,8 @@ export interface Escalation {
 }
 
 const TICKET_COLUMNS = `
-  id, conversation_id AS "conversationId", customer_id AS "customerId", ticket_number AS "ticketNumber",
+  id, conversation_id AS "conversationId", customer_id AS "customerId", contact_email AS "contactEmail",
+  ticket_number AS "ticketNumber",
   subject, description, category, priority, status, created_at AS "createdAt"`;
 
 const ESCALATION_COLUMNS = `
@@ -47,6 +49,7 @@ export async function createTicketOnce(input: {
   orgId: string;
   conversationId: string;
   customerId: string | null;
+  contactEmail: string;
   subject: string;
   description: string;
   category: TicketCategory;
@@ -54,14 +57,16 @@ export async function createTicketOnce(input: {
 }): Promise<{ ticket: SupportTicket; created: boolean }> {
   // Try to insert. If an open ticket with the same (conversation, category) exists, insert nothing.
   const { rows } = await pool.query<SupportTicket>(
-    `INSERT INTO support_tickets (org_id, conversation_id, customer_id, ticket_number, subject, description, category, priority)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    `INSERT INTO support_tickets (org_id, conversation_id, customer_id, contact_email, ticket_number, subject,
+                                  description, category, priority)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT (conversation_id, category) WHERE status = 'open' DO NOTHING
      RETURNING ${TICKET_COLUMNS}`,
     [
       input.orgId,
       input.conversationId,
       input.customerId,
+      input.contactEmail,
       newTicketNumber(),
       input.subject,
       input.description,

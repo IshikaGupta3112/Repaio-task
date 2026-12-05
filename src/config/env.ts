@@ -26,6 +26,9 @@ const envSchema = z.object({
 
   // Chunks whose vector similarity is below this are treated as "not relevant" (0..1).
   RAG_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.3),
+  // Relevance check after search: an LLM grades each found chunk and drops the ones that don't answer.
+  RAG_RERANK: z.stringbool().default(true),
+  RERANK_MODEL: z.string().optional(), // defaults to CHAT_MODEL
 
   // Requests per minute per organization.
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
