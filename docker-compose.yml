@@ -33,6 +33,46 @@ services:
       timeout: 3s
       retries: 10
 
+  # Optional: run the API and worker in Docker too (docker compose --profile app up -d --build).
+  # Reads OPENAI_API_KEY and ADMIN_API_KEY from .env; database/redis addresses point inside the network.
+  migrate:
+    profiles: [app]
+    build: .
+    command: ["npm", "run", "db:migrate"]
+    env_file: .env
+    environment: &app-env
+      NODE_ENV: production
+      DATABASE_URL: postgres://support:support@postgres:5432/support_agent
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    profiles: [app]
+    build: .
+    env_file: .env
+    environment: *app-env
+    ports:
+      - "3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    profiles: [app]
+    build: .
+    command: ["node", "dist/worker.js"]
+    env_file: .env
+    environment: *app-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
 volumes:
   pgdata:
   redisdata:

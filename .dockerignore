@@ -1,0 +1,8 @@
+node_modules
+dist
+.env
+.git
+tests
+samples
+seed-output.json
+PROJECT_CONTEXT.md
