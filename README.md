@@ -221,8 +221,25 @@ the reply's usage. Disable with `RAG_RERANK=false`.
 
 Limitation, found while testing: when the remaining documents *partly imply* an answer (e.g. the returns policy
 mentions defective items "under the warranty" but the warranty guide was deleted), both the grader and the answering
-model may treat it as an answer. Better content, or a stronger grading model, are the real fixes. `npm run eval:retrieval` measures hit@1, hit@5 and MRR for
-vector-only, keyword-only and hybrid on labeled questions (`samples/eval/retrieval-questions.json`).
+model may treat it as an answer. Better content, or a stronger grading model, are the real fixes.
+
+**Retrieval evaluation.** `npm run eval:retrieval` runs 18 labeled questions
+(`samples/eval/retrieval-questions.json`, each with the document that should be found) against the seeded Acme Home
+knowledge base and reports, over the top 5 results: **hit@1** (right document ranked first), **hit@5** (in the top 5)
+and **MRR** (mean of 1/rank; 1.0 is perfect). Results with `text-embedding-3-small` and `gpt-4.1-mini`:
+
+| Mode | hit@1 | hit@5 | MRR |
+|---|---|---|---|
+| Vector only | 0.944 | 0.944 | 0.944 |
+| Keyword only | 0.889 | 1.000 | 0.944 |
+| Hybrid (RRF) | 0.944 | 1.000 | 0.963 |
+| **Hybrid + relevance check** (what the agent uses) | **1.000** | **1.000** | **1.000** |
+
+Hybrid beats each single method: vector search missed "I was charged twice for one order" (below the similarity
+threshold) and keyword search ranked two answers lower, while their fusion found everything. The relevance check
+then fixed the remaining ordering mistake, at about 1,800 tokens per question. Caveat: the set is small (18 questions
+over 4 documents / 8 chunks), so these numbers show the method works and how to compare changes, not production
+accuracy. A real evaluation would use hundreds of questions from actual support tickets.
 
 ### The agent loop and tool calling
 
