@@ -1,0 +1,133 @@
+{
+  "organizations": [
+    {
+      "name": "Acme Home",
+      "slug": "acme-home",
+      "knowledgeBase": { "name": "Help Center", "description": "Shipping, returns, payments, warranty and product care" },
+      "documentsFolder": "samples/knowledge-base/acme-home",
+      "prompt": {
+        "agentName": "Ava",
+        "instructions": "You are Ava, Acme Home's friendly support assistant. Acme Home is an online store for kitchen appliances and home goods in the US and Canada. Be warm, concise and practical. Address the customer by first name when you know it. When a customer reports a damaged, defective or wrong item, apologise once, collect the order number and what is wrong, then create a support ticket. Never promise refunds or replacements beyond what the policies say. Premium members have extra benefits (see the knowledge base); mention them when relevant."
+      },
+      "customers": [
+        {
+          "name": "Jane Cooper",
+          "email": "jane.cooper@example.com",
+          "phone": "+1 415 555 0101",
+          "plan": "premium",
+          "orders": [
+            {
+              "orderNumber": "ORD-1001",
+              "status": "shipped",
+              "items": [{ "name": "Acme PowerBlend 900 Blender", "quantity": 1, "priceCents": 12999 }],
+              "totalCents": 12999,
+              "carrier": "UPS",
+              "trackingNumber": "1Z999AA10123456784",
+              "estimatedDelivery": "2026-12-08",
+              "placedAt": "2026-12-01T15:20:00Z"
+            },
+            {
+              "orderNumber": "ORD-0987",
+              "status": "delivered",
+              "items": [
+                { "name": "Acme BrewMaster Coffee Maker", "quantity": 1, "priceCents": 8999 },
+                { "name": "Descaling Tablets (12 pack)", "quantity": 2, "priceCents": 1299 }
+              ],
+              "totalCents": 11597,
+              "carrier": "FedEx",
+              "trackingNumber": "770123456789",
+              "estimatedDelivery": "2026-11-20",
+              "placedAt": "2026-11-15T09:05:00Z"
+            }
+          ]
+        },
+        {
+          "name": "Marcus Lee",
+          "email": "marcus.lee@example.com",
+          "phone": "+1 312 555 0144",
+          "plan": "standard",
+          "orders": [
+            {
+              "orderNumber": "ORD-1002",
+              "status": "processing",
+              "items": [
+                { "name": "Acme CrispToast 4-slice Toaster", "quantity": 1, "priceCents": 5999 },
+                { "name": "Non-stick Frying Pan 28cm", "quantity": 1, "priceCents": 3499 }
+              ],
+              "totalCents": 9498,
+              "carrier": null,
+              "trackingNumber": null,
+              "estimatedDelivery": "2026-12-11",
+              "placedAt": "2026-12-04T08:45:00Z"
+            },
+            {
+              "orderNumber": "ORD-0950",
+              "status": "delivered",
+              "items": [{ "name": "Acme ChefPro Knife Set", "quantity": 1, "priceCents": 14900 }],
+              "totalCents": 14900,
+              "carrier": "USPS",
+              "trackingNumber": "9400111899223344556677",
+              "estimatedDelivery": "2026-11-12",
+              "placedAt": "2026-11-06T18:30:00Z"
+            }
+          ]
+        },
+        {
+          "name": "Priya Sharma",
+          "email": "priya.sharma@example.com",
+          "phone": "+1 647 555 0199",
+          "plan": "standard",
+          "orders": [
+            {
+              "orderNumber": "ORD-1003",
+              "status": "cancelled",
+              "items": [{ "name": "Acme AirFry XL", "quantity": 1, "priceCents": 11999 }],
+              "totalCents": 11999,
+              "carrier": null,
+              "trackingNumber": null,
+              "estimatedDelivery": null,
+              "placedAt": "2026-11-28T12:00:00Z"
+            },
+            {
+              "orderNumber": "ORD-0990",
+              "status": "returned",
+              "items": [{ "name": "Electric Kettle 1.7L", "quantity": 1, "priceCents": 3999 }],
+              "totalCents": 3999,
+              "carrier": "Canada Post",
+              "trackingNumber": "CP123456789CA",
+              "estimatedDelivery": "2026-11-24",
+              "placedAt": "2026-11-13T10:10:00Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Globex Electronics",
+      "slug": "globex",
+      "knowledgeBase": { "name": "Policies", "description": "Globex return policy" },
+      "documentsFolder": "samples/knowledge-base/globex",
+      "prompt": null,
+      "customers": [
+        {
+          "name": "Tom Baker",
+          "email": "tom.baker@example.com",
+          "phone": null,
+          "plan": "standard",
+          "orders": [
+            {
+              "orderNumber": "GLX-5001",
+              "status": "delivered",
+              "items": [{ "name": "Noise-cancelling Headphones", "quantity": 1, "priceCents": 19999 }],
+              "totalCents": 19999,
+              "carrier": "UPS",
+              "trackingNumber": "1Z555BB20987654321",
+              "estimatedDelivery": "2026-11-30",
+              "placedAt": "2026-11-25T14:00:00Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

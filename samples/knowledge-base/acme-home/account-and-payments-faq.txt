@@ -1,0 +1,34 @@
+Acme Home - Account, Membership and Payments FAQ
+
+Which payment methods do you accept?
+We accept Visa, Mastercard, American Express, Discover, PayPal, Apple Pay, Google Pay and Acme Home gift cards. We do not accept cash on delivery, checks or cryptocurrency.
+
+When is my card charged?
+Your card is authorized when you place the order and charged when the order ships. If an order ships in several packages, each package is charged when it ships.
+
+Can I pay in installments?
+Yes. Orders between $100 and $3,000 can be split into 4 interest-free payments every two weeks with our pay-later partner at checkout. Approval depends on the partner's checks.
+
+I see a double charge on my card. What should I do?
+A pending authorization and the final charge can appear at the same time for a few days. The authorization disappears within 3 to 5 business days. If you still see two final charges after 5 business days, contact support with your order number and we will refund the duplicate.
+
+What is Acme Home Premium?
+Premium is our membership program for $49 per year. Members get free Express Shipping on every order, free return shipping, a 60-day return window instead of 30 days, an extended warranty (3 years instead of 2) and early access to sales. You can cancel any time; if you cancel within 30 days of joining and have not used any benefit, we refund the full fee.
+
+How do I reset my password?
+Click "Forgot password" on the sign-in page and enter your account email. The reset link is valid for 1 hour. If you don't receive the email, check your spam folder. For security reasons our support team cannot see or set your password.
+
+How do I change the email address on my account?
+Go to Account Settings > Profile and update your email. We send a confirmation link to the new address; the change applies once you click it.
+
+How do I delete my account?
+Go to Account Settings > Privacy and choose "Delete my account". Your account is deleted within 30 days. Order records required for tax purposes are kept for 7 years as required by law.
+
+Do you offer price matching?
+We match the price of identical items sold and shipped by major US retailers within 14 days of your purchase. Contact support with a link to the lower price. Price matching does not apply to marketplace sellers, clearance, or Black Friday doorbuster deals.
+
+Do you sell gift cards?
+Yes, digital gift cards from $25 to $500. Gift cards never expire and cannot be exchanged for cash.
+
+How do I contact a human agent?
+Our support assistant can connect you with a human agent at any time. Human agents are available Monday to Friday, 8 AM to 8 PM Eastern Time, and Saturday 10 AM to 4 PM. Messages sent outside these hours are answered the next business day.

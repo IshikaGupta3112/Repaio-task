@@ -1,0 +1,20 @@
+[
+  { "question": "How long does standard shipping take?", "expectedDocument": "shipping-policy.txt" },
+  { "question": "Do you deliver to Canada and do I pay customs on delivery?", "expectedDocument": "shipping-policy.txt" },
+  { "question": "My package hasn't moved in a week, is it lost?", "expectedDocument": "shipping-policy.txt" },
+  { "question": "Can I change my delivery address after ordering?", "expectedDocument": "shipping-policy.txt" },
+  { "question": "How many days do I have to send something back?", "expectedDocument": "returns-and-refunds.txt" },
+  { "question": "When will I get my money back after returning an item?", "expectedDocument": "returns-and-refunds.txt" },
+  { "question": "Can I return opened coffee beans?", "expectedDocument": "returns-and-refunds.txt" },
+  { "question": "Do I have to pay for the return label?", "expectedDocument": "returns-and-refunds.txt" },
+  { "question": "Can I swap my toaster for a different color?", "expectedDocument": "returns-and-refunds.txt" },
+  { "question": "Do you take PayPal or Apple Pay?", "expectedDocument": "account-and-payments-faq.txt" },
+  { "question": "I was charged twice for one order", "expectedDocument": "account-and-payments-faq.txt" },
+  { "question": "What do I get with the Premium membership?", "expectedDocument": "account-and-payments-faq.txt" },
+  { "question": "I forgot my password", "expectedDocument": "account-and-payments-faq.txt" },
+  { "question": "What hours are human agents available?", "expectedDocument": "account-and-payments-faq.txt" },
+  { "question": "Is a broken motor covered by the warranty?", "expectedDocument": "warranty-and-product-care.pdf" },
+  { "question": "My PowerBlend won't turn on", "expectedDocument": "warranty-and-product-care.pdf" },
+  { "question": "How often should I descale the coffee machine?", "expectedDocument": "warranty-and-product-care.pdf" },
+  { "question": "The lever on my toaster keeps popping up", "expectedDocument": "warranty-and-product-care.pdf" }
+]
