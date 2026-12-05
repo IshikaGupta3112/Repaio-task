@@ -5,8 +5,8 @@ export default defineConfig({
   test: {
     projects: [
       {
-        // Pure logic, no database or Redis needed.
-        test: { name: 'unit', include: ['tests/unit/**/*.test.ts'] },
+        // No database or Redis needed, but the shared config still requires the variables to be set.
+        test: { name: 'unit', include: ['tests/unit/**/*.test.ts'], env: TEST_ENV },
       },
       {
         test: {

@@ -136,3 +136,60 @@ describe('tenant isolation', () => {
     expect(own.status).toBe(200);
   });
 });
+
+describe('platform admin acting as an organization', () => {
+  const orgIdOf = async (apiKey: string) =>
+    (await request(app).get('/v1/organization').set('x-api-key', apiKey)).body.data.id as string;
+
+  it('lets the admin work inside any organization with x-org-id', async () => {
+    const acmeKey = await createOrg('acme');
+    await createKnowledgeBase(acmeKey, 'Acme docs');
+
+    const res = await request(app)
+      .get('/v1/knowledge-bases')
+      .set('x-admin-key', ADMIN_KEY)
+      .set('x-org-id', await orgIdOf(acmeKey));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((kb: { name: string }) => kb.name)).toEqual(['Acme docs']);
+  });
+
+  it('requires the real admin key and an existing organization', async () => {
+    const acmeId = await orgIdOf(await createOrg('acme'));
+    const asAdmin = (adminKey: string, orgId: string) =>
+      request(app).get('/v1/knowledge-bases').set('x-admin-key', adminKey).set('x-org-id', orgId);
+
+    expect((await asAdmin('wrong-admin-key', acmeId)).body.error.code).toBe('INVALID_ADMIN_KEY');
+    expect((await asAdmin(ADMIN_KEY, '00000000-0000-4000-8000-000000000000')).status).toBe(404);
+    expect((await asAdmin(ADMIN_KEY, 'not-a-uuid')).status).toBe(400);
+  });
+
+  it('ignores x-org-id without the admin key, so an organization cannot switch tenants', async () => {
+    const acmeKey = await createOrg('acme');
+    const globexKey = await createOrg('globex');
+    await createKnowledgeBase(globexKey, 'Globex secrets');
+
+    const res = await request(app)
+      .get('/v1/knowledge-bases')
+      .set('x-api-key', acmeKey)
+      .set('x-org-id', await orgIdOf(globexKey));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([]); // Acme's own (empty) list, never Globex's
+  });
+});
+
+describe('API key rotation', () => {
+  it('revokes the old keys and returns a new working key', async () => {
+    const oldKey = await createOrg('acme');
+    const orgId = (await request(app).get('/v1/organization').set('x-api-key', oldKey)).body.data.id;
+
+    const res = await request(app).post(`/admin/organizations/${orgId}/api-keys/rotate`).set('x-admin-key', ADMIN_KEY);
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.revokedKeys).toBe(1);
+    const oldKeyResponse = await request(app).get('/v1/knowledge-bases').set('x-api-key', oldKey);
+    expect(oldKeyResponse.body.error.code).toBe('INVALID_API_KEY');
+    expect((await request(app).get('/v1/knowledge-bases').set('x-api-key', res.body.data.apiKey.key)).status).toBe(200);
+  });
+});
