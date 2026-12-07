@@ -125,6 +125,8 @@
   .meta { font-size: 11px; color: var(--muted); }
   .composer { border-top: 1px solid var(--border); background: var(--panel); padding: 12px 20px; display: flex; gap: 10px; align-items: flex-end; }
   .composer textarea { resize: none; min-height: 42px; max-height: 160px; }
+  .char-count { font-size: 12px; color: var(--muted); align-self: center; white-space: nowrap; }
+  .char-count.over { color: var(--fail); font-weight: 600; }
   @media (max-width: 760px) {
     .app { height: auto; min-height: 100vh; }
     .orgbar-form { flex-wrap: wrap; }
@@ -191,6 +193,7 @@
           </div>
           <form class="composer" id="composer">
             <textarea id="input" rows="1" placeholder="Type a message… (Enter to send, Shift+Enter for a new line)" disabled></textarea>
+            <span class="char-count" id="charCount" hidden></span>
             <button class="btn" id="send" disabled>Send</button>
           </form>
         </div>
@@ -299,7 +302,8 @@ const SUGGESTIONS = [
 const $ = (id) => document.getElementById(id);
 // freshKeys: full API keys created or rotated in this page session (orgId -> key). They exist only
 // here and only until reload, because the server stores just a hash.
-const state = { apiKey: '', org: null, customers: [], conversation: null, busy: false, knowledgeBaseId: null, freshKeys: new Map() };
+// draft: "New conversation" was clicked; the conversation is created when the first message is sent.
+const state = { apiKey: '', org: null, customers: [], conversation: null, draft: false, busy: false, knowledgeBaseId: null, freshKeys: new Map() };
 
 // Keys are kept only in this browser (localStorage), for convenience during demos.
 const store = {
@@ -377,6 +381,7 @@ async function connect(apiKey, { saved = false } = {}) {
     state.customers = await api('/v1/customers');
     store.set('supportAgentApiKey', state.apiKey);
     state.conversation = null;
+    state.draft = false;
     state.knowledgeBaseId = null;
     $('customer').innerHTML = '<option value="">Anonymous visitor</option>' +
       state.customers.map((c) => `<option value="${c.id}">${escapeHtml(c.name)} · ${escapeHtml(c.plan)}</option>`).join('');
@@ -407,7 +412,7 @@ $('apiKey').addEventListener('keydown', (event) => { if (event.key === 'Enter') 
 
 // Forget the current organization and ask for a key again.
 function resetOrganization() {
-  Object.assign(state, { apiKey: '', org: null, customers: [], conversation: null, knowledgeBaseId: null });
+  Object.assign(state, { apiKey: '', org: null, customers: [], conversation: null, draft: false, knowledgeBaseId: null });
   store.set('supportAgentApiKey', '');
   $('apiKey').value = '';
   $('customer').innerHTML = '<option value="">Anonymous visitor</option>';
@@ -429,7 +434,10 @@ $('disconnect').addEventListener('click', () => {
 
 // ---------- Conversations ----------
 
-$('customer').addEventListener('change', loadConversations);
+$('customer').addEventListener('change', () => {
+  if (state.draft) renderHeader(); // the draft is for whoever is selected
+  loadConversations();
+});
 
 async function loadConversations() {
   const customerId = $('customer').value;
@@ -448,17 +456,19 @@ async function loadConversations() {
   }
 }
 
-$('newConversation').addEventListener('click', async () => {
-  try {
-    const customerId = $('customer').value;
-    const conversation = await api('/v1/conversations', {
-      method: 'POST',
-      body: JSON.stringify(customerId ? { customerId } : {}),
-    });
-    await openConversation(conversation.id);
-  } catch (err) {
-    setLine('status', err.message, 'error');
-  }
+// Opens an empty draft; nothing is saved until the first message is sent. So double clicks or
+// clicking without typing anything don't leave empty conversations behind.
+$('newConversation').addEventListener('click', () => {
+  if (state.busy) return;
+  showView('chat');
+  state.conversation = null;
+  state.draft = true;
+  renderHeader();
+  $('messages').innerHTML = '';
+  showSuggestions();
+  setComposerEnabled(true);
+  loadConversations().catch(() => {}); // un-highlight the previously open conversation
+  $('input').focus();
 });
 
 async function openConversation(conversationId) {
@@ -469,6 +479,7 @@ async function openConversation(conversationId) {
     api(`/v1/conversations/${conversationId}/tool-executions`),
   ]);
   state.conversation = conversation;
+  state.draft = false;
   renderHeader();
   $('messages').innerHTML = '';
   if (messages.length === 0) showSuggestions();
@@ -492,6 +503,13 @@ async function openConversation(conversationId) {
 
 function renderHeader() {
   const c = state.conversation;
+  if (!c) {
+    $('chatHeader').innerHTML = `
+      <span class="title">${escapeHtml(customerName($('customer').value))}</span>
+      <span class="badge">new</span>
+      <span class="sub">${escapeHtml(state.org?.name ?? '')} · starts when you send the first message</span>`;
+    return;
+  }
   $('chatHeader').innerHTML = `
     <span class="title">${escapeHtml(customerName(c.customerId))}</span>
     <span class="badge ${c.status}">${c.status}</span>
@@ -528,6 +546,7 @@ function addUserMessage(text) {
   el.innerHTML = `<div class="bubble">${escapeHtml(text)}</div>`;
   $('messages').appendChild(el);
   scrollDown();
+  return el;
 }
 
 function addErrorMessage(text) {
@@ -601,26 +620,51 @@ function setComposerEnabled(enabled) {
   $('send').disabled = !enabled || state.busy;
 }
 
+// Same limit as the server; checked here first so the text is never lost.
+const MAX_MESSAGE_LENGTH = 4000;
+
+function updateCharCount() {
+  const length = $('input').value.trim().length;
+  const counter = $('charCount');
+  counter.hidden = length < MAX_MESSAGE_LENGTH * 0.8; // only shown near the limit
+  counter.textContent = `${length.toLocaleString()} / ${MAX_MESSAGE_LENGTH.toLocaleString()}`;
+  counter.classList.toggle('over', length > MAX_MESSAGE_LENGTH);
+}
+
 async function sendMessage(text) {
   const content = text.trim();
-  if (!content || !state.conversation || state.busy) return;
+  if (!content || (!state.conversation && !state.draft) || state.busy) return;
+  if (content.length > MAX_MESSAGE_LENGTH) {
+    addErrorMessage(`Messages can be up to 4,000 characters (this one has ${content.length.toLocaleString()}). Please shorten it.`);
+    return;
+  }
   state.busy = true;
   setComposerEnabled(false);
   $('input').value = '';
-  addUserMessage(content);
+  updateCharCount();
+  const userBubble = addUserMessage(content);
   const view = addAssistantMessage();
+  let accepted = false; // the server saved the message (it started answering)
 
   try {
+    if (!state.conversation) {
+      // First message of a draft: create the conversation now (state.busy blocks a second send meanwhile).
+      const customerId = $('customer').value;
+      state.conversation = await api('/v1/conversations', {
+        method: 'POST',
+        body: JSON.stringify(customerId ? { customerId } : {}),
+      });
+      state.draft = false;
+      renderHeader();
+    }
     const res = await fetch(`/v1/conversations/${state.conversation.id}/messages?stream=true`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...authHeaders() },
       // A unique id per message: if this request were retried, the server wouldn't answer twice.
       body: JSON.stringify({ content, clientMessageId: crypto.randomUUID() }),
     });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      throw new Error(body.error ? `${body.error.code}: ${body.error.message}` : `HTTP ${res.status}`);
-    }
+    if (!res.ok) throw apiError(await res.json().catch(() => ({})), res.status);
+    accepted = true;
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -644,13 +688,21 @@ async function sendMessage(text) {
     }
   } catch (err) {
     view.fail();
+    // Refused before it was saved (too long, rate limited, ...): drop the bubble and give the text back.
+    if (!accepted) {
+      userBubble.remove();
+      if (!$('input').value) $('input').value = content;
+      updateCharCount();
+    }
     addErrorMessage(err.message);
   } finally {
     state.busy = false;
-    // Status may have changed (e.g. escalated).
-    state.conversation = await api(`/v1/conversations/${state.conversation.id}`).catch(() => state.conversation);
+    if (state.conversation) {
+      // Status may have changed (e.g. escalated).
+      state.conversation = await api(`/v1/conversations/${state.conversation.id}`).catch(() => state.conversation);
+    }
     renderHeader();
-    setComposerEnabled(state.conversation.status !== 'closed');
+    setComposerEnabled(state.conversation?.status !== 'closed');
     loadConversations().catch(() => {});
     $('input').focus();
   }
@@ -671,6 +723,7 @@ $('input').addEventListener('keydown', (event) => {
 $('input').addEventListener('input', () => {
   $('input').style.height = 'auto';
   $('input').style.height = Math.min($('input').scrollHeight, 160) + 'px';
+  updateCharCount();
 });
 
 // ---------- Knowledge base tab ----------

@@ -369,7 +369,7 @@ All tenant tables carry `org_id`; children reference parents through composite `
 ## Testing
 
 ```bash
-npm test             # 80 tests: unit + integration (needs docker compose up)
+npm test             # 88 tests: unit + integration (needs docker compose up)
 npm run typecheck    # app, tests and scripts
 ```
 

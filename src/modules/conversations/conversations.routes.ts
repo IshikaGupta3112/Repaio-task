@@ -36,8 +36,10 @@ const listConversationsQuery = z.object({
 
 const conversationParams = z.object({ conversationId: z.uuid() });
 
+const MAX_MESSAGE_LENGTH = 4000;
+
 const sendMessageBody = z.object({
-  content: z.string().trim().min(1).max(4000),
+  content: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH, 'Messages can be up to 4,000 characters'),
   // Optional client-generated id (e.g. a UUID). Resending the same id returns the original
   // answer instead of processing the message twice.
   clientMessageId: z.string().trim().min(1).max(100).optional(),

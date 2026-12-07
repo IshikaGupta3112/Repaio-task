@@ -370,6 +370,19 @@ describe('chat agent: reliability', () => {
     expect(messages.body.data.map((m: { role: string }) => m.role)).toEqual(['user', 'assistant']);
   });
 
+  it('refuses messages over 4,000 characters with a clear reason and saves nothing', async () => {
+    const acme = await setupAcme();
+    const app = chatApp(scriptedChat([]));
+    const conversationId = await startConversation(app, acme.key);
+
+    const res = await send(app, acme.key, conversationId, { content: 'a'.repeat(4001) });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0].message).toBe('Messages can be up to 4,000 characters');
+    const messages = await request(app).get(`/v1/conversations/${conversationId}/messages`).set('x-api-key', acme.key);
+    expect(messages.body.data).toEqual([]);
+  });
+
   it('rejects a new message while the previous one is still being answered', async () => {
     const acme = await setupAcme();
     const app = chatApp(scriptedChat([]));
