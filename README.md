@@ -144,6 +144,19 @@ public/                  Web console
 docs/                    API reference, demo guide
 ```
 
+## Database schema
+
+The schema is defined by the SQL migrations in [`migrations/`](migrations) (commented, run with `npm run db:migrate`):
+
+| Migration | Tables |
+|---|---|
+| `init-tenancy` | `organizations`, `api_keys` |
+| `knowledge-base` | `knowledge_bases`, `documents`, `document_files`, `document_chunks` (text + vector embedding) |
+| `support-agent` | `customers`, `orders`, `conversations`, `messages`, `tool_executions`, `support_tickets`, `escalations`, `prompt_versions` |
+| `ticket-contact-email` | adds `contact_email` to `support_tickets` |
+
+All data belongs to an organization: the tables carry `org_id`, and deleting an organization deletes all of its data.
+
 ## How it works
 
 ### Data isolation between organizations
