@@ -125,6 +125,8 @@
   .meta { font-size: 11px; color: var(--muted); }
   .composer { border-top: 1px solid var(--border); background: var(--panel); padding: 12px 20px; display: flex; gap: 10px; align-items: flex-end; }
   .composer textarea { resize: none; min-height: 42px; max-height: 160px; }
+  .preview { width: 100%; height: 600px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+  pre.preview { height: auto; max-height: 600px; overflow: auto; margin: 0; padding: 12px; white-space: pre-wrap; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
   .char-count { font-size: 12px; color: var(--muted); align-self: center; white-space: nowrap; }
   .char-count.over { color: var(--fail); font-weight: 600; }
   @media (max-width: 760px) {
@@ -805,10 +807,12 @@ async function loadDocuments() {
       <td>v${doc.version}</td>
       <td>${new Date(doc.updatedAt).toLocaleTimeString()}</td>
       <td><div class="actions">
+        <button class="btn secondary small" data-action="preview">Preview</button>
         <button class="btn secondary small" data-action="chunks">Chunks</button>
         <button class="btn secondary small" data-action="reindex">Reindex</button>
         <button class="btn danger small" data-action="delete">Delete</button>
       </div></td>`;
+    row.querySelector('[data-action="preview"]').addEventListener('click', () => showPreview(doc));
     row.querySelector('[data-action="chunks"]').addEventListener('click', () => showChunks(doc));
     row.querySelector('[data-action="reindex"]').addEventListener('click', () => documentAction(doc, 'reindex'));
     row.querySelector('[data-action="delete"]').addEventListener('click', () => documentAction(doc, 'delete'));
@@ -832,6 +836,28 @@ async function documentAction(doc, action) {
     }
     $('chunkPanel').innerHTML = '';
     await loadKnowledgeBases();
+  } catch (err) {
+    setLine('kbStatus', err.message, 'error');
+  }
+}
+
+// Shows the original uploaded file: text as-is, PDFs in the browser's PDF viewer. The file is
+// fetched with the API key header and shown from a temporary blob URL (a plain link can't send it).
+let previewUrl = null;
+async function showPreview(doc) {
+  try {
+    const res = await fetch(`/v1/documents/${doc.id}/file`, { headers: authHeaders() });
+    if (!res.ok) throw apiError(await res.json().catch(() => ({})), res.status);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+    const title = `<h2 style="font-size:14px">Preview of ${escapeHtml(doc.filename)}</h2>`;
+    if (doc.mimeType === 'application/pdf') {
+      previewUrl = URL.createObjectURL(await res.blob());
+      $('chunkPanel').innerHTML = title + `<iframe class="preview" src="${previewUrl}" title="${escapeHtml(doc.filename)}"></iframe>`;
+    } else {
+      $('chunkPanel').innerHTML = title + `<pre class="preview">${escapeHtml(await res.text())}</pre>`;
+    }
+    $('chunkPanel').scrollIntoView({ behavior: 'smooth' });
   } catch (err) {
     setLine('kbStatus', err.message, 'error');
   }

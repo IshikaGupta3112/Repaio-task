@@ -5,7 +5,7 @@ import { env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import { getOrg } from '../../middleware/auth.js';
 import { getKnowledgeBase } from '../knowledge-bases/knowledge-bases.repo.js';
-import { deleteDocument, getDocument, listChunks, listDocuments } from './documents.repo.js';
+import { deleteDocument, getDocument, getDocumentFile, listChunks, listDocuments } from './documents.repo.js';
 import { reindexDocument, uploadDocument } from './documents.service.js';
 
 export const documentsRouter = Router();
@@ -66,6 +66,24 @@ documentsRouter.delete('/documents/:documentId', async (req, res) => {
 documentsRouter.post('/documents/:documentId/reindex', async (req, res) => {
   const { documentId } = documentParams.parse(req.params);
   res.status(202).json({ data: await reindexDocument(getOrg(req).id, documentId) });
+});
+
+// Download the original uploaded file, e.g. to preview it in the console.
+documentsRouter.get('/documents/:documentId/file', async (req, res) => {
+  const { documentId } = documentParams.parse(req.params);
+  // Check ownership first: getDocumentFile itself isn't scoped to the org.
+  const document = await getDocument(getOrg(req).id, documentId);
+  const data = document && (await getDocumentFile(document.id));
+  if (!document || !data) throw new AppError(404, 'DOCUMENT_NOT_FOUND', 'Document not found');
+
+  res.set({
+    'Content-Type': document.mimeType === 'text/plain' ? 'text/plain; charset=utf-8' : document.mimeType,
+    'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(document.filename)}`,
+    // Never let the browser guess another type (e.g. run a .txt that contains HTML as a page).
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+  });
+  res.send(data);
 });
 
 // Inspect the stored chunks of a document (handy for debugging retrieval).

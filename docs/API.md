@@ -256,6 +256,15 @@ Check the status.
 
 All documents of a knowledge base.
 
+### `GET /v1/documents/:documentId/file`
+
+The original uploaded file (used by the console's **Preview**). `Content-Type` is `application/pdf` or
+`text/plain; charset=utf-8`, served `inline` with `X-Content-Type-Options: nosniff`. `404` for another org's document.
+
+```bash
+curl http://localhost:3000/v1/documents/$DOC_ID/file -H "x-api-key: $API_KEY" -o original.pdf
+```
+
 ### `POST /v1/documents/:documentId/reindex`
 
 Re-process a document (retry a failed one, or rebuild chunks). Bumps `version`; old chunks are

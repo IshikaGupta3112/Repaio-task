@@ -121,6 +121,20 @@ describe('knowledge bases and documents', () => {
     expect(res.body.error.code).toBe('DOCUMENT_BUSY');
   });
 
+  it('returns the original file for preview', async () => {
+    const key = await createOrg('acme');
+    const kbId = await createKnowledgeBase(key);
+    const docId = (await upload(key, kbId, 'Refunds take 5 days.', 'refunds.txt')).body.data.id;
+
+    const res = await request(app).get(`/v1/documents/${docId}/file`).set('x-api-key', key);
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('text/plain; charset=utf-8');
+    expect(res.headers['content-disposition']).toBe("inline; filename*=UTF-8''refunds.txt");
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.text).toBe('Refunds take 5 days.');
+  });
+
   it('validates input', async () => {
     const key = await createOrg('acme');
     const res = await request(app).post('/v1/knowledge-bases').set('x-api-key', key).send({ name: '' });
@@ -147,6 +161,7 @@ describe('tenant isolation', () => {
     expect((await asGlobex('get', `/v1/knowledge-bases/${kbId}/documents`)).status).toBe(404);
     expect((await asGlobex('get', `/v1/documents/${docId}`)).status).toBe(404);
     expect((await asGlobex('get', `/v1/documents/${docId}/chunks`)).status).toBe(404);
+    expect((await asGlobex('get', `/v1/documents/${docId}/file`)).status).toBe(404);
     expect((await asGlobex('post', `/v1/documents/${docId}/reindex`)).status).toBe(404);
     expect((await asGlobex('delete', `/v1/documents/${docId}`)).status).toBe(404);
     expect((await asGlobex('delete', `/v1/knowledge-bases/${kbId}`)).status).toBe(404);

@@ -190,6 +190,8 @@ Worker: claim (status=processing, only if version matches) → extract (per PDF 
   `?replace=true` (the console asks). Replacing keeps the document id and bumps `version`; the old chunks keep
   answering until the worker swaps in the new ones. Uploads into one knowledge base are serialized by locking
   its row, so two uploads of the same name can't both create a document.
+- **Preview:** the original file is kept (`document_files`) and served by `GET /v1/documents/:id/file`
+  (org-scoped, `nosniff`); the console's **Preview** shows text as-is and PDFs in the browser's viewer.
 - **Duplicate jobs:** the BullMQ job id is `documentId-v{version}`; BullMQ ignores a second job with the same id.
   Re-index bumps `version`, so it gets a new job, and is refused while the document is pending/processing.
 - **Stale jobs:** every worker update is conditioned on `version = $jobVersion`. A job for an old version
@@ -369,7 +371,7 @@ All tenant tables carry `org_id`; children reference parents through composite `
 ## Testing
 
 ```bash
-npm test             # 88 tests: unit + integration (needs docker compose up)
+npm test             # 89 tests: unit + integration (needs docker compose up)
 npm run typecheck    # app, tests and scripts
 ```
 
