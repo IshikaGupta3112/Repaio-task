@@ -13,7 +13,8 @@ import { createPromptVersion, getActivePrompt } from '../src/modules/prompts/pro
 import { closeDocumentQueue } from '../src/queue/document-queue.js';
 import { insertCustomersAndOrders, readMockData, type MockOrg } from './mock-data.js';
 
-const OUTPUT_FILE = 'seed-output.json';
+// Where the created API keys are written (git-ignored). Override to keep keys of different environments apart.
+const OUTPUT_FILE = process.env.SEED_OUTPUT_FILE ?? 'seed-output.json';
 
 async function seedOrganization(org: MockOrg) {
   // Organization + API key. Keys are stored hashed, so for an existing org we can't show the

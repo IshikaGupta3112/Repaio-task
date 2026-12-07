@@ -9,7 +9,7 @@ uploads/
 PROJECT_CONTEXT.md
 
 # Output of npm run seed (contains demo API keys)
-seed-output.json
+seed-output*.json
 
 # Personal interview notes
 INTERVIEW_NOTES.md
