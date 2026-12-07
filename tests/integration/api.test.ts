@@ -82,6 +82,27 @@ describe('knowledge bases and documents', () => {
     expect(res.body.error.code).toBe('DUPLICATE_DOCUMENT');
   });
 
+  it('asks before replacing a document with the same filename, and replaces it in place', async () => {
+    const key = await createOrg('acme');
+    const kbId = await createKnowledgeBase(key);
+    const first = (await upload(key, kbId, 'Returns within 45 days.', 'returns.txt')).body.data;
+
+    const refused = await upload(key, kbId, 'Returns within 60 days.', 'returns.txt');
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('DOCUMENT_NAME_EXISTS');
+
+    const replaced = await request(app)
+      .post(`/v1/knowledge-bases/${kbId}/documents?replace=true`)
+      .set('x-api-key', key)
+      .attach('file', Buffer.from('Returns within 60 days.'), 'returns.txt');
+    expect(replaced.status).toBe(202);
+    expect(replaced.body.data).toMatchObject({ id: first.id, version: 2, status: 'pending' });
+    expect(replaced.body.data.contentHash).not.toBe(first.contentHash);
+
+    const list = await request(app).get(`/v1/knowledge-bases/${kbId}/documents`).set('x-api-key', key);
+    expect(list.body.data).toHaveLength(1);
+  });
+
   it('rejects unsupported and fake files', async () => {
     const key = await createOrg('acme');
     const kbId = await createKnowledgeBase(key);

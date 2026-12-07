@@ -186,6 +186,10 @@ Worker: claim (status=processing, only if version matches) → extract (per PDF 
 ```
 
 - **Duplicate uploads:** `UNIQUE (knowledge_base_id, content_hash)` → `409 DUPLICATE_DOCUMENT`.
+- **Updated files:** a file with an existing filename is refused (`409 DOCUMENT_NAME_EXISTS`) unless sent with
+  `?replace=true` (the console asks). Replacing keeps the document id and bumps `version`; the old chunks keep
+  answering until the worker swaps in the new ones. Uploads into one knowledge base are serialized by locking
+  its row, so two uploads of the same name can't both create a document.
 - **Duplicate jobs:** the BullMQ job id is `documentId-v{version}`; BullMQ ignores a second job with the same id.
   Re-index bumps `version`, so it gets a new job, and is refused while the document is pending/processing.
 - **Stale jobs:** every worker update is conditioned on `version = $jobVersion`. A job for an old version

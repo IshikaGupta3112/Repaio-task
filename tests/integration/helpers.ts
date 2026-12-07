@@ -5,7 +5,7 @@ import { pool } from '../../src/db/pool.js';
 import { handleDocumentJob } from '../../src/ingestion/document-job.js';
 import type { ChatClient, ChatRequest } from '../../src/llm/chat.js';
 import type { Embedder } from '../../src/llm/embeddings.js';
-import { createDocumentWithFile } from '../../src/modules/documents/documents.repo.js';
+import { saveDocumentFile } from '../../src/modules/documents/documents.repo.js';
 import type { DocumentJobData } from '../../src/queue/document-queue.js';
 
 // Removes all data between tests. Every table hangs off organizations, so CASCADE clears everything.
@@ -93,7 +93,7 @@ export async function seedCustomers(orgId: string) {
 // Adds a TXT document to a knowledge base and processes it right away (fake embeddings).
 export async function addProcessedDocument(orgId: string, knowledgeBaseId: string, text: string, filename = 'policy.txt') {
   const data = Buffer.from(text);
-  const document = await createDocumentWithFile({
+  const result = await saveDocumentFile({
     orgId,
     knowledgeBaseId,
     filename,
@@ -101,6 +101,7 @@ export async function addProcessedDocument(orgId: string, knowledgeBaseId: strin
     contentHash: createHash('sha256').update(data).digest('hex'),
     data,
   });
-  await handleDocumentJob(fakeJob({ documentId: document!.id, orgId, version: 1 }), fakeEmbedder);
-  return document!;
+  if (result.outcome !== 'created') throw new Error(`Document not created: ${result.outcome}`);
+  await handleDocumentJob(fakeJob({ documentId: result.document.id, orgId, version: 1 }), fakeEmbedder);
+  return result.document;
 }

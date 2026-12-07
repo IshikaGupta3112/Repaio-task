@@ -4,21 +4,23 @@ import { logger } from '../../lib/logger.js';
 import { enqueueDocumentProcessing } from '../../queue/document-queue.js';
 import { getKnowledgeBase } from '../knowledge-bases/knowledge-bases.repo.js';
 import {
-  createDocumentWithFile,
-  findDocumentByHash,
   getDocument,
   markDocumentFailed,
   requeueDocument,
+  saveDocumentFile,
   type DocumentRecord,
 } from './documents.repo.js';
 import { detectMimeType } from './file-type.js';
 
 // Saves an uploaded file and queues it for background processing.
 // Returns right away with status "pending"; the worker does the slow work.
+// A file with the same name as an existing document is refused unless `replace` is set,
+// in which case it becomes the new version of that document.
 export async function uploadDocument(
   orgId: string,
   knowledgeBaseId: string,
   file: Express.Multer.File | undefined,
+  { replace = false } = {},
 ): Promise<DocumentRecord> {
   if (!file) throw new AppError(400, 'FILE_REQUIRED', 'Attach a PDF or TXT file in the "file" form field');
   if (file.size === 0) throw new AppError(400, 'EMPTY_FILE', 'The uploaded file is empty');
@@ -31,26 +33,33 @@ export async function uploadDocument(
   }
 
   const contentHash = createHash('sha256').update(file.buffer).digest('hex');
-  const document = await createDocumentWithFile({
+  const result = await saveDocumentFile({
     orgId,
     knowledgeBaseId,
     filename: file.originalname,
     mimeType,
     contentHash,
     data: file.buffer,
+    replace,
   });
 
-  if (!document) {
-    const existing = await findDocumentByHash(orgId, knowledgeBaseId, contentHash);
+  if (result.outcome === 'duplicate_content') {
     throw new AppError(
       409,
       'DUPLICATE_DOCUMENT',
-      `This file is already in the knowledge base as document ${existing?.id ?? 'unknown'}`,
+      `This file is already in the knowledge base as document ${result.existingId}`,
+    );
+  }
+  if (result.outcome === 'name_taken') {
+    throw new AppError(
+      409,
+      'DOCUMENT_NAME_EXISTS',
+      `A document named "${file.originalname}" already exists (${result.existingId}); upload with replace=true to replace it`,
     );
   }
 
-  await enqueueOrMarkFailed(document);
-  return document;
+  await enqueueOrMarkFailed(result.document);
+  return result.document;
 }
 
 // Re-processes a document (after a failure, or to rebuild its chunks).

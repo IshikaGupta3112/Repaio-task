@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { pool } from '../../src/db/pool.js';
 import { handleDocumentJob } from '../../src/ingestion/document-job.js';
 import { redis } from '../../src/lib/redis.js';
-import { createDocumentWithFile, getDocument, requeueDocument } from '../../src/modules/documents/documents.repo.js';
+import { getDocument, requeueDocument, saveDocumentFile } from '../../src/modules/documents/documents.repo.js';
 import type { SupportedMimeType } from '../../src/modules/documents/file-type.js';
 import { createKnowledgeBase } from '../../src/modules/knowledge-bases/knowledge-bases.repo.js';
 import { createOrganizationWithKey } from '../../src/modules/organizations/organizations.repo.js';
@@ -17,7 +17,7 @@ const FAQ = Array.from({ length: 60 }, (_, i) => `Question ${i}: how do refunds 
 async function createDocument(data: Buffer, mimeType: SupportedMimeType = 'text/plain') {
   const { organization } = await createOrganizationWithKey({ name: 'Acme', slug: 'acme' });
   const kb = await createKnowledgeBase(organization.id, { name: 'Help center' });
-  const document = await createDocumentWithFile({
+  const result = await saveDocumentFile({
     orgId: organization.id,
     knowledgeBaseId: kb.id,
     filename: mimeType === 'text/plain' ? 'faq.txt' : 'guide.pdf',
@@ -25,7 +25,8 @@ async function createDocument(data: Buffer, mimeType: SupportedMimeType = 'text/
     contentHash: createHash('sha256').update(data).digest('hex'),
     data,
   });
-  return document!;
+  if (result.outcome !== 'created') throw new Error(`Document not created: ${result.outcome}`);
+  return result.document;
 }
 
 const jobFor = (doc: { id: string; orgId: string; version: number }) => ({
@@ -104,6 +105,31 @@ describe('document processing pipeline', () => {
     await handleDocumentJob(fakeJob(jobFor(requeued!)), fakeEmbedder);
 
     expect(await countChunks(doc.id)).toBe(firstCount);
+  });
+
+  it('a replaced file swaps the old chunks for the new content', async () => {
+    const doc = await createDocument(Buffer.from('Returns are accepted within 45 days.'));
+    await handleDocumentJob(fakeJob(jobFor(doc)), fakeEmbedder);
+
+    const data = Buffer.from('Returns are accepted within 60 days.');
+    const result = await saveDocumentFile({
+      orgId: doc.orgId,
+      knowledgeBaseId: doc.knowledgeBaseId,
+      filename: doc.filename,
+      mimeType: 'text/plain',
+      contentHash: createHash('sha256').update(data).digest('hex'),
+      data,
+      replace: true,
+    });
+    expect(result).toMatchObject({ outcome: 'replaced', document: { id: doc.id, version: 2, status: 'pending' } });
+
+    // Until the new version is processed, the old chunks still answer.
+    const chunkText = async () =>
+      (await pool.query('SELECT content FROM document_chunks WHERE document_id = $1', [doc.id])).rows.map((r) => r.content);
+    expect(await chunkText()).toEqual(['Returns are accepted within 45 days.']);
+
+    await handleDocumentJob(fakeJob({ ...jobFor(doc), version: 2 }), fakeEmbedder);
+    expect(await chunkText()).toEqual(['Returns are accepted within 60 days.']);
   });
 
   it('ignores a stale job for an old version', async () => {

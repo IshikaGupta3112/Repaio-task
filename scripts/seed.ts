@@ -41,13 +41,14 @@ async function seedOrganization(org: MockOrg) {
   const knowledgeBaseId = kbRows[0]?.id ?? (await createKnowledgeBase(orgId, org.knowledgeBase)).id;
 
   // Documents go through the same upload path as the API (validation, dedupe, queueing).
+  // An edited sample file replaces the old version of that document.
   const documents: string[] = [];
   for (const filename of readdirSync(org.documentsFolder).sort()) {
     const buffer = readFileSync(join(org.documentsFolder, filename));
     try {
       const file = { originalname: filename, buffer, size: buffer.length } as Express.Multer.File;
-      const document = await uploadDocument(orgId, knowledgeBaseId, file);
-      documents.push(`${filename} (queued: ${document.id})`);
+      const document = await uploadDocument(orgId, knowledgeBaseId, file, { replace: true });
+      documents.push(`${filename} (queued: ${document.id}, v${document.version})`);
     } catch (err) {
       if (err instanceof AppError && err.code === 'DUPLICATE_DOCUMENT') documents.push(`${filename} (already uploaded)`);
       else throw err;

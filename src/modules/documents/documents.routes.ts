@@ -18,18 +18,21 @@ const upload = multer({
 
 const knowledgeBaseParams = z.object({ knowledgeBaseId: z.uuid() });
 const documentParams = z.object({ documentId: z.uuid() });
+const uploadQuery = z.object({ replace: z.stringbool().default(false) });
 const chunksQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
 });
 
 // Upload a PDF/TXT. Responds 202 Accepted: processing continues in the background.
+// ?replace=true replaces an existing document with the same filename.
 documentsRouter.post(
   '/knowledge-bases/:knowledgeBaseId/documents',
   upload.single('file'),
   async (req, res) => {
     const { knowledgeBaseId } = knowledgeBaseParams.parse(req.params);
-    const document = await uploadDocument(getOrg(req).id, knowledgeBaseId, req.file);
+    const { replace } = uploadQuery.parse(req.query);
+    const document = await uploadDocument(getOrg(req).id, knowledgeBaseId, req.file, { replace });
     res.status(202).json({ data: document });
   },
 );

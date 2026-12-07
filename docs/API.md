@@ -185,6 +185,17 @@ List, or get one (`404 KNOWLEDGE_BASE_NOT_FOUND`).
 Upload one PDF or TXT file (multipart form field `file`, max `MAX_UPLOAD_MB`, default 20 MB).
 The response is immediate (`202 Accepted`); a background worker extracts, chunks and embeds it.
 
+If a document with the same filename already exists in the knowledge base, the upload is refused with
+`409 DOCUMENT_NAME_EXISTS`. Send `?replace=true` to replace it instead: the existing document keeps its id,
+gets the new file and `version + 1`, and is processed again. Its old chunks keep answering until the new
+ones are ready, then they are swapped in one transaction, so there is never a second copy.
+
+```bash
+curl -X POST "http://localhost:3000/v1/knowledge-bases/$KB_ID/documents?replace=true" \
+  -H "x-api-key: $API_KEY" \
+  -F "file=@returns-and-refunds.txt"
+```
+
 ```bash
 curl -X POST http://localhost:3000/v1/knowledge-bases/$KB_ID/documents \
   -H "x-api-key: $API_KEY" \
@@ -221,6 +232,7 @@ Errors:
 | 400 | `FILE_REQUIRED` / `EMPTY_FILE` | No file, or an empty file |
 | 404 | `KNOWLEDGE_BASE_NOT_FOUND` | Unknown knowledge base (or another org's) |
 | 409 | `DUPLICATE_DOCUMENT` | The same file content is already in this knowledge base |
+| 409 | `DOCUMENT_NAME_EXISTS` | A document with this filename exists; upload with `?replace=true` to replace it |
 | 413 | `FILE_TOO_LARGE` | Over the size limit |
 | 415 | `UNSUPPORTED_FILE_TYPE` | Not a real PDF/TXT (checked by content, not only the extension) |
 | 503 | `QUEUE_UNAVAILABLE` | Saved but Redis is down; document marked `failed`, retry with `/reindex` |

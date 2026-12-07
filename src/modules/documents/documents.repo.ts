@@ -37,43 +37,72 @@ const DOC_COLUMNS = `
 
 // ---------- Used by the API (always scoped to the calling org) ----------
 
-// Saves the document row and its file bytes together. Returns null if this exact file
-// (same content hash) is already in the knowledge base.
-export async function createDocumentWithFile(input: {
+export type SaveDocumentResult =
+  | { outcome: 'created' | 'replaced'; document: DocumentRecord }
+  | { outcome: 'duplicate_content'; existingId: string }
+  | { outcome: 'name_taken'; existingId: string };
+
+// Saves an uploaded file (document row + file bytes) in one transaction:
+// - same content already in the knowledge base -> 'duplicate_content', nothing saved
+// - same filename already there -> 'name_taken', or with `replace` the existing document gets
+//   the new file and a new version ('replaced'); its old chunks keep answering until the
+//   worker swaps in the new ones
+// - otherwise a new document -> 'created'
+export async function saveDocumentFile(input: {
   orgId: string;
   knowledgeBaseId: string;
   filename: string;
   mimeType: SupportedMimeType;
   contentHash: string;
   data: Buffer;
-}): Promise<DocumentRecord | null> {
+  replace?: boolean;
+}): Promise<SaveDocumentResult> {
   return withTransaction(async (client) => {
+    // Lock the knowledge base row so uploads into one knowledge base run one at a time.
+    // Otherwise two uploads of "faq.txt" could both see "no faq.txt yet" and both insert.
+    await client.query(`SELECT 1 FROM knowledge_bases WHERE id = $1 AND org_id = $2 FOR UPDATE`, [
+      input.knowledgeBaseId,
+      input.orgId,
+    ]);
+
+    const sameContent = await client.query<{ id: string }>(
+      `SELECT id FROM documents WHERE knowledge_base_id = $1 AND content_hash = $2`,
+      [input.knowledgeBaseId, input.contentHash],
+    );
+    if (sameContent.rows[0]) return { outcome: 'duplicate_content', existingId: sameContent.rows[0].id };
+
+    const sameName = await client.query<{ id: string }>(
+      `SELECT id FROM documents WHERE knowledge_base_id = $1 AND filename = $2 ORDER BY created_at DESC LIMIT 1`,
+      [input.knowledgeBaseId, input.filename],
+    );
+    const existingId = sameName.rows[0]?.id;
+
+    if (existingId && !input.replace) return { outcome: 'name_taken', existingId };
+
+    if (existingId) {
+      // New version: a job still running for the old version becomes stale and saves nothing.
+      const { rows } = await client.query<DocumentRecord>(
+        `UPDATE documents
+         SET mime_type = $2, size_bytes = $3, content_hash = $4, status = 'pending', error = NULL,
+             version = version + 1
+         WHERE id = $1
+         RETURNING ${DOC_COLUMNS}`,
+        [existingId, input.mimeType, input.data.length, input.contentHash],
+      );
+      await client.query(`UPDATE document_files SET data = $2 WHERE document_id = $1`, [existingId, input.data]);
+      return { outcome: 'replaced', document: rows[0]! };
+    }
+
     const { rows } = await client.query<DocumentRecord>(
       `INSERT INTO documents (org_id, knowledge_base_id, filename, mime_type, size_bytes, content_hash)
        VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (knowledge_base_id, content_hash) DO NOTHING
        RETURNING ${DOC_COLUMNS}`,
       [input.orgId, input.knowledgeBaseId, input.filename, input.mimeType, input.data.length, input.contentHash],
     );
-    const document = rows[0];
-    if (!document) return null;
-
+    const document = rows[0]!;
     await client.query(`INSERT INTO document_files (document_id, data) VALUES ($1, $2)`, [document.id, input.data]);
-    return document;
+    return { outcome: 'created', document };
   });
-}
-
-export async function findDocumentByHash(
-  orgId: string,
-  knowledgeBaseId: string,
-  contentHash: string,
-): Promise<DocumentRecord | null> {
-  const { rows } = await pool.query<DocumentRecord>(
-    `SELECT ${DOC_COLUMNS} FROM documents
-     WHERE org_id = $1 AND knowledge_base_id = $2 AND content_hash = $3`,
-    [orgId, knowledgeBaseId, contentHash],
-  );
-  return rows[0] ?? null;
 }
 
 export async function listDocuments(orgId: string, knowledgeBaseId: string): Promise<DocumentRecord[]> {

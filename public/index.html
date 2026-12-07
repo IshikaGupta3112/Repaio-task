@@ -314,8 +314,16 @@ async function request(path, { headers = {}, ...options } = {}) {
     : { ...options, headers: { 'content-type': 'application/json', ...headers } });
   if (res.status === 204) return null;
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error ? `${body.error.code}: ${body.error.message}` : `HTTP ${res.status}`);
+  if (!res.ok) throw apiError(body, res.status);
   return body.data;
+}
+// Turns an error response into an Error; validation errors show what was wrong.
+function apiError(body, status) {
+  const error = body.error;
+  const detail = error?.details?.map((d) => d.message).join('; ');
+  const err = new Error(error ? (detail || `${error.code}: ${error.message}`) : `HTTP ${status}`);
+  err.code = error?.code;
+  return err;
 }
 function authHeaders() {
   return { 'x-api-key': state.apiKey };
@@ -806,12 +814,29 @@ async function uploadFiles(files) {
     const line = document.createElement('div');
     line.textContent = `Uploading ${file.name}…`;
     $('uploadLog').prepend(line);
-    try {
+    const send = (replace) => {
       const form = new FormData();
       form.append('file', file);
-      const doc = await api(`/v1/knowledge-bases/${state.knowledgeBaseId}/documents`, { method: 'POST', body: form });
+      const query = replace ? '?replace=true' : '';
+      return api(`/v1/knowledge-bases/${state.knowledgeBaseId}/documents${query}`, { method: 'POST', body: form });
+    };
+    try {
+      let doc;
+      try {
+        doc = await send(false);
+      } catch (err) {
+        // Same filename already in this knowledge base: ask before replacing it.
+        if (err.code !== 'DOCUMENT_NAME_EXISTS') throw err;
+        if (!confirm(`${file.name} is already in this knowledge base. Replace it with the new file?\n\nThe old version keeps answering until the new one is processed.`)) {
+          line.textContent = `${file.name}: skipped (a file with this name already exists)`;
+          continue;
+        }
+        doc = await send(true);
+      }
       line.className = 'ok';
-      line.textContent = `✓ ${file.name}: queued (status ${doc.status})`;
+      line.textContent = doc.version > 1
+        ? `✓ ${file.name}: replaced, processing v${doc.version}`
+        : `✓ ${file.name}: queued (status ${doc.status})`;
     } catch (err) {
       line.className = 'error';
       line.textContent = `✗ ${file.name}: ${err.message}`;
