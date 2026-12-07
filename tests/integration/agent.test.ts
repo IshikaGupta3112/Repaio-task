@@ -110,6 +110,24 @@ describe('chat agent: knowledge base (RAG)', () => {
     expect(execution!.result.results).toEqual([]);
     expect(execution!.result.note).toMatch(/Do not guess/);
   });
+
+  it('saves only one copy when the model writes its answer twice', async () => {
+    const acme = await setupAcme();
+    const answer =
+      'You can return most items within 30 days of delivery for a full refund, as long as they are unused and in\n' +
+      'the original packaging with all accessories. Start a return by contacting support with your order number;\n' +
+      'you will get a prepaid label and an RMA number within one business day.';
+    const reworded =
+      'You can return most items within 30 days of delivery for a full refund if they are unused and in their\n' +
+      'original packaging with all accessories. To start, contact support with your order number and you will\n' +
+      'receive a prepaid label and RMA number within one business day.';
+    const app = chatApp(scriptedChat([{ content: `${answer} [returns-and-refunds.txt]\n${reworded}` }]));
+    const conversationId = await startConversation(app, acme.key);
+
+    const res = await send(app, acme.key, conversationId, { content: 'How do returns work?' });
+
+    expect(res.body.data.assistantMessage.content).toBe(answer);
+  });
 });
 
 describe('chat agent: relevance check', () => {

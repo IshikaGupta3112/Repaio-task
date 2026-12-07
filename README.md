@@ -273,7 +273,12 @@ stored in `tool_executions`.
 
 **Citations:** each retrieved chunk gets a number `[n]` for this turn. The model cites those numbers; the
 server maps them back to documents and **removes any number that wasn't actually retrieved**, so
-references can't be hallucinated.
+references can't be hallucinated. Bracketed filenames the model sometimes writes (`[returns.txt]`) are removed too.
+
+**Answer checks before saving:** the agent runs at temperature 0.3 (consistent, grounded answers). Rarely the
+model still writes its whole answer twice in one reply; `src/agent/repetition.ts` detects the restart (similar
+opening line, mostly the same words, no new numbers) and saves only the first copy. The streamed text is
+replaced by the saved answer when the reply finishes.
 
 ### Prompt design
 

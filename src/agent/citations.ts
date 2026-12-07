@@ -45,10 +45,12 @@ export class SourceRegistry {
 // Finds markers like [1] or [1, 3] in the answer and returns the matching citations.
 // Markers for sources that were never retrieved (the model made them up) are removed from the
 // text, so every reference the customer sees points to a real chunk we actually retrieved.
+// Bracketed filenames like "[returns.txt]" are removed too: sources are cited by number, and
+// the citation list below the answer already shows the file.
 export function resolveCitations(answer: string, sources: SourceRegistry): { answer: string; citations: Citation[] } {
   const cited = new Map<number, Citation>();
 
-  const cleaned = answer.replace(/\s?\[(\d+(?:\s*,\s*\d+)*)\]/g, (marker: string, list: string) => {
+  const cleaned = answer.replace(/\s?\[[^\[\]\n]+\.(?:txt|pdf)\]/gi, '').replace(/\s?\[(\d+(?:\s*,\s*\d+)*)\]/g, (marker: string, list: string) => {
     const valid = list
       .split(',')
       .map((n) => Number(n.trim()))

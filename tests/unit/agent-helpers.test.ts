@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveCitations, SourceRegistry } from '../../src/agent/citations.js';
 import { planSummarization } from '../../src/agent/memory.js';
 import { detectPromptInjection } from '../../src/agent/prompt-injection.js';
+import { removeRepeatedAnswer } from '../../src/agent/repetition.js';
 import { buildSystemPrompt } from '../../src/agent/system-prompt.js';
 import { reciprocalRankFusion, toKeywordQuery } from '../../src/retrieval/rank-fusion.js';
 import type { SearchResult } from '../../src/retrieval/search.js';
@@ -51,6 +52,15 @@ describe('resolveCitations', () => {
     expect(citations.map((c) => c.chunkId)).toEqual(['x', 'y']);
   });
 
+  it('removes bracketed filenames (sources are cited by number)', () => {
+    const sources = new SourceRegistry();
+    sources.add(result('x'));
+
+    const { answer } = resolveCitations('Returns take 30 days [1] [returns-and-refunds.txt]. See [Guide.PDF].', sources);
+
+    expect(answer).toBe('Returns take 30 days [1]. See.');
+  });
+
   it('gives the same number to a chunk found twice', () => {
     const sources = new SourceRegistry();
     expect(sources.add(result('x'))).toBe(1);
@@ -76,6 +86,39 @@ describe('detectPromptInjection', () => {
       expect(detectPromptInjection(text).suspected).toBe(false);
     },
   );
+});
+
+describe('removeRepeatedAnswer', () => {
+  const answer = [
+    'Your order ORD-1001 for the PowerBlend 900 Blender was shipped via UPS and should arrive by December 8, 2026.',
+    '',
+    'As a premium member you can return items within 60 days of delivery. Items must be unused and in their',
+    'original packaging. Return shipping is free for you, and refunds are issued within 5 business days.',
+    '',
+    'Let me know if you want help starting a return! [1]',
+  ].join('\n');
+  const reworded = [
+    'Your order ORD-1001 for the PowerBlend 900 Blender is shipped with UPS and arrives by December 8, 2026.',
+    '',
+    'As a premium member, you have 60 days from delivery to return items. They must be unused and in the',
+    'original packaging. You get free return shipping, and refunds take 5 business days.',
+    '',
+    'Let me know if you need help with a return!',
+  ].join('\n');
+
+  it('keeps only the first copy when the model writes its answer twice', () => {
+    expect(removeRepeatedAnswer(`${answer}\n${reworded}`)).toEqual({ text: answer, repeated: true });
+  });
+
+  it('leaves normal answers alone', () => {
+    expect(removeRepeatedAnswer(answer)).toEqual({ text: answer, repeated: false });
+  });
+
+  it('does not treat two similar items with different numbers as a repeat', () => {
+    const second = reworded.replace('ORD-1001', 'ORD-1002').replace('December 8', 'December 11').replace('900', '700');
+    const twoOrders = `${answer}\n${second.replace('60 days', '30 days').replace('5 business', '7 business')}`;
+    expect(removeRepeatedAnswer(twoOrders).repeated).toBe(false);
+  });
 });
 
 describe('planSummarization', () => {

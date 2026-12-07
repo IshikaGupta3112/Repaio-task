@@ -1,10 +1,15 @@
 import type { ChatClient, ChatMessage, TokenUsage } from '../llm/chat.js';
 import { resolveCitations, type Citation } from './citations.js';
+import { removeRepeatedAnswer } from './repetition.js';
 import { runToolCall, type ToolOutcome } from './run-tool.js';
 import { toToolDefinition, type AgentTool, type ToolContext } from './tools/tool.js';
 
 // Safety limit on LLM round trips per customer message (stops endless tool loops).
 const MAX_STEPS = 5;
+
+// Low randomness: support answers should be consistent and stick to the sources. The default (1)
+// occasionally made the model ramble, e.g. write its whole answer twice.
+const TEMPERATURE = 0.3;
 
 export type AgentEvent =
   | { type: 'delta'; text: string }
@@ -58,6 +63,7 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
       messages,
       tools: toolDefinitions,
       toolChoice: lastStep ? 'none' : 'auto',
+      temperature: TEMPERATURE,
       onTextDelta: (text) => input.onEvent?.({ type: 'delta', text }),
     });
 
@@ -73,7 +79,11 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
     });
 
     if (response.toolCalls.length === 0 || lastStep) {
-      const { answer, citations } = resolveCitations(response.content?.trim() || FALLBACK_ANSWER, input.ctx.sources);
+      // Checked before saving: the text was already streamed, but the saved (and finally shown)
+      // answer keeps only one copy if the model wrote it twice.
+      const reply = removeRepeatedAnswer(response.content?.trim() || FALLBACK_ANSWER);
+      if (reply.repeated) input.ctx.log.warn('Model wrote its answer twice; kept the first copy');
+      const { answer, citations } = resolveCitations(reply.text, input.ctx.sources);
       return { answer, citations, usage, model, trace };
     }
 
